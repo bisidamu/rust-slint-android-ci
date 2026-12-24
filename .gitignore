@@ -1,0 +1,6 @@
+target/
+main
+output.ppm
+output.png
+fonts/
+Cargo.lock

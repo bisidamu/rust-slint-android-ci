@@ -1,0 +1,72 @@
+name: CI
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  rust:
+    name: Rust hello
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: rustc main.rs -o hello-rust && ./hello-rust
+
+  slint:
+    name: Slint desktop (headless)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - name: Install fontconfig
+        run: sudo apt-get update && sudo apt-get install -y libfontconfig1
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: slint-hello -> target
+          key: desktop
+      - name: Build and run Slint app
+        working-directory: slint-hello
+        run: |
+          cargo build --release
+          ./target/release/slint-hello
+          test -s output.ppm
+      - uses: actions/upload-artifact@v4
+        with:
+          name: slint-hello-linux
+          path: slint-hello/target/release/slint-hello
+          if-no-files-found: error
+
+  android:
+    name: Slint APK (NDK, arm64)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: aarch64-linux-android
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: slint-hello -> target
+          key: android
+      - name: Cache cargo-apk2
+        id: apk2-cache
+        uses: actions/cache@v4
+        with:
+          path: ~/.cargo/bin/cargo-apk2
+          key: cargo-apk2-1.7.0
+      - name: Install cargo-apk2
+        if: steps.apk2-cache.outputs.cache-hit != 'true'
+        run: cargo install --locked cargo-apk2@1.7.0
+      - name: Build APK
+        working-directory: slint-hello
+        run: cargo apk2 build --target aarch64-linux-android --lib
+      - uses: actions/upload-artifact@v4
+        with:
+          name: slint-hello-apk
+          path: slint-hello/target/**/apk/*.apk
+          if-no-files-found: error
