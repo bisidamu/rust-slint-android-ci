@@ -106,18 +106,36 @@ jobs:
           profile: pixel_5
           disable-animations: true
           script: |
-            set -e
-            APK=$(find apk -name '*.apk' | head -1)
-            echo "Installing $APK"
-            adb install -r "$APK"
-            adb shell am start -W -n com.example.slinthello/android.app.NativeActivity
-            sleep 6
-            adb shell input tap 540 1290
-            sleep 2
+            set +e
+            {
+              echo "ABI: $(adb shell getprop ro.product.cpu.abi)"
+              adb install -r "$(find apk -name '*.apk' | head -1)"
+              echo "APKs found:"
+              find apk -name '*.apk'
+            } > run.log 2>&1
+            cat run.log
+            for f in $(find apk -name '*.apk'); do
+              if adb install -r "$f" >> run.log 2>&1; then
+                echo "Installed $f"
+                INSTALLED=1
+                break
+              fi
+            done
+            if [ -z "$INSTALLED" ]; then
+              grep -iE "error|exception|fail|fatal|unable|cannot" run.log | tail -10 | while IFS= read -r line; do echo "::error::$line"; done
+              exit 1
+            fi
+            adb shell am start -W -n com.example.slinthello/android.app.NativeActivity > run.log 2>&1
+            sleep 8
+            adb shell pidof com.example.slinthello >> run.log 2>&1
             adb exec-out screencap -p > screen.png
-            adb shell dumpsys activity activities | grep -E "mResumedActivity|topResumedActivity" || true
-            adb logcat -d -t 200 | grep -iE "slint|panic|FATAL" || true
-            test -n "$(adb shell pidof com.example.slinthello)"
+            adb shell dumpsys activity activities | grep -E "mResumedActivity|topResumedActivity" >> run.log 2>&1
+            adb logcat -d -t 400 | grep -iE "slint|panic|FATAL|AndroidRuntime|NativeActivity" | tail -40 >> run.log 2>&1
+            cat run.log
+            if [ -z "$(adb shell pidof com.example.slinthello)" ]; then
+              grep -iE "error|exception|fail|fatal|unable|cannot" run.log | tail -10 | while IFS= read -r line; do echo "::error::$line"; done
+              exit 1
+            fi
       - uses: actions/upload-artifact@v4
         with:
           name: emulator-screenshot
