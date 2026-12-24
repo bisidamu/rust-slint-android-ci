@@ -57,6 +57,8 @@ main() {
   adb shell am start -W -n com.example.slinthello/android.app.NativeActivity
   sleep 8
   echo "pid=$(adb shell pidof com.example.slinthello)"
+  adb shell input tap 540 1296
+  sleep 2
   adb exec-out screencap -p > screen.png
   echo "== Foreground activity"
   adb shell dumpsys activity activities | grep -E "mResumedActivity|topResumedActivity"
