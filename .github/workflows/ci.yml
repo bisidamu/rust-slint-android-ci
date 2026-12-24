@@ -87,7 +87,9 @@ jobs:
     name: Install APK on Android emulator
     needs: android
     runs-on: ubuntu-latest
+    timeout-minutes: 25
     steps:
+      - uses: actions/checkout@v4
       - name: Enable KVM
         run: |
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
@@ -97,47 +99,28 @@ jobs:
         with:
           name: slint-hello-apk
           path: apk
-      - name: Install and launch app
-        uses: reactivecircus/android-emulator-runner@v2
-        with:
-          api-level: 34
-          arch: x86_64
-          target: google_apis
-          profile: pixel_5
-          disable-animations: true
-          script: |
-            set +e
-            {
-              echo "ABI: $(adb shell getprop ro.product.cpu.abi)"
-              adb install -r "$(find apk -name '*.apk' | head -1)"
-              echo "APKs found:"
-              find apk -name '*.apk'
-            } > run.log 2>&1
-            cat run.log
-            for f in $(find apk -name '*.apk'); do
-              if adb install -r "$f" >> run.log 2>&1; then
-                echo "Installed $f"
-                INSTALLED=1
-                break
-              fi
-            done
-            if [ -z "$INSTALLED" ]; then
-              grep -iE "error|exception|fail|fatal|unable|cannot" run.log | tail -10 | while IFS= read -r line; do echo "::error::$line"; done
-              exit 1
+      - name: Install and launch app on emulator
+        timeout-minutes: 15
+        run: |
+          set +e
+          bash .github/scripts/emulator-test.sh
+          status=$?
+          if [ $status -ne 0 ]; then
+            if [ -f run.log ]; then
+              grep -iE "error|exception|fail|fatal|unable|cannot|emulator exited|INSTALL_|not running" run.log | tail -10 | while IFS= read -r line; do
+                echo "::error::$line"
+              done
             fi
-            adb shell am start -W -n com.example.slinthello/android.app.NativeActivity > run.log 2>&1
-            sleep 8
-            adb shell pidof com.example.slinthello >> run.log 2>&1
-            adb exec-out screencap -p > screen.png
-            adb shell dumpsys activity activities | grep -E "mResumedActivity|topResumedActivity" >> run.log 2>&1
-            adb logcat -d -t 400 | grep -iE "slint|panic|FATAL|AndroidRuntime|NativeActivity" | tail -40 >> run.log 2>&1
-            cat run.log
-            if [ -z "$(adb shell pidof com.example.slinthello)" ]; then
-              grep -iE "error|exception|fail|fatal|unable|cannot" run.log | tail -10 | while IFS= read -r line; do echo "::error::$line"; done
-              exit 1
+            if [ -f emulator.log ]; then
+              tail -10 emulator.log | while IFS= read -r line; do
+                echo "::error::emulator: $line"
+              done
             fi
+          fi
+          exit $status
       - uses: actions/upload-artifact@v4
+        if: always()
         with:
           name: emulator-screenshot
           path: screen.png
-          if-no-files-found: error
+          if-no-files-found: ignore
