@@ -1,12 +1,50 @@
 export component AppWindow inherits Window {
-    width: 320px;
-    height: 140px;
+    preferred-width: 360px;
+    preferred-height: 640px;
     title: "Slint Hello";
+    background: #f5f7fa;
 
-    Text {
-        text: "Halo, Slint!";
-        font-size: 28px;
-        horizontal-alignment: center;
-        vertical-alignment: center;
+    in-out property <int> count: 0;
+
+    VerticalLayout {
+        padding: 24px;
+        alignment: center;
+        spacing: 16px;
+
+        Text {
+            text: "Halo, Slint!";
+            font-size: 34px;
+            horizontal-alignment: center;
+            color: #111827;
+            wrap: word-wrap;
+        }
+
+        Text {
+            text: "Dibuat dengan Rust + Slint";
+            font-size: 16px;
+            horizontal-alignment: center;
+            color: #6b7280;
+            wrap: word-wrap;
+        }
+
+        Rectangle {
+            height: 56px;
+            border-radius: 28px;
+            background: touch.pressed ? #1d4ed8 : #2563eb;
+
+            Text {
+                text: "Tekan (\{count})";
+                font-size: 20px;
+                color: white;
+                horizontal-alignment: center;
+                vertical-alignment: center;
+            }
+
+            touch := TouchArea {
+                clicked => {
+                    count += 1;
+                }
+            }
+        }
     }
 }

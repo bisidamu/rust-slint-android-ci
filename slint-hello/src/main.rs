@@ -22,7 +22,7 @@ fn main() -> Result<(), slint::PlatformError> {
     }))
     .unwrap();
 
-    window.set_size(slint::WindowSize::Physical(slint::PhysicalSize::new(320, 140)));
+    window.set_size(slint::WindowSize::Physical(slint::PhysicalSize::new(360, 640)));
     let ui = AppWindow::new()?;
     ui.show()?;
 
