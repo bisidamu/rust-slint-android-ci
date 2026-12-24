@@ -107,14 +107,12 @@ jobs:
           status=$?
           if [ $status -ne 0 ]; then
             if [ -f run.log ]; then
-              grep -iE "error|exception|fail|fatal|unable|cannot|emulator exited|INSTALL_|not running" run.log | tail -10 | while IFS= read -r line; do
-                echo "::error::$line"
-              done
+              DIAG=$(sed -n '/== Installing emulator/,/== Starting emulator/p' run.log | head -25; echo '--- tail'; tail -10 run.log)
+              echo "::error title=emulator diag::$(printf '%s' "$DIAG" | tr '\n' '|')"
             fi
             if [ -f emulator.log ]; then
-              tail -10 emulator.log | while IFS= read -r line; do
-                echo "::error::emulator: $line"
-              done
+              ELOG=$(tail -12 emulator.log)
+              echo "::error title=emulator log::$(printf '%s' "$ELOG" | tr '\n' '|')"
             fi
           fi
           exit $status

@@ -2,20 +2,27 @@
 set +e
 
 export PATH="$ANDROID_HOME/cmdline-tools/latest/bin:$ANDROID_HOME/platform-tools:$ANDROID_HOME/emulator:$PATH"
+export ANDROID_AVD_HOME="${ANDROID_AVD_HOME:-$HOME/.android/avd}"
 
 main() {
   echo "== SDK: $ANDROID_HOME"
+  echo "which: $(command -v sdkmanager) $(command -v avdmanager) $(command -v emulator) $(command -v adb)"
   ls -l /dev/kvm || true
   adb devices
 
   echo "== Installing emulator + system image"
-  yes | sdkmanager --install "emulator" "system-images;android-34;google_apis;x86_64" 2>&1 | tail -5
+  yes | sdkmanager --sdk_root="$ANDROID_HOME" --install "emulator" "system-images;android-34;google_apis;x86_64" > sdkmanager.log 2>&1
+  echo "sdkmanager exit: $?"
+  tail -8 sdkmanager.log
 
   echo "== Creating AVD"
+  mkdir -p "$ANDROID_AVD_HOME"
   echo "no" | avdmanager create avd -n test -k "system-images;android-34;google_apis;x86_64" -d pixel_5 --force
+  echo "avdmanager exit: $?"
+  ls -la "$ANDROID_AVD_HOME"
 
   echo "== Starting emulator"
-  nohup emulator -avd test -no-window -no-audio -no-boot-anim -gpu swiftshader_indirect -no-snapshot > emulator.log 2>&1 &
+  nohup "$ANDROID_HOME/emulator/emulator" -avd test -no-window -no-audio -no-boot-anim -gpu swiftshader_indirect -no-snapshot > emulator.log 2>&1 &
   EMU_PID=$!
 
   for i in $(seq 1 90); do
